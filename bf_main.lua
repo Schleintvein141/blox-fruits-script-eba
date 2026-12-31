@@ -2751,15 +2751,38 @@ local function ownedInInventory(origName)
     return false
 end
 
+-- URL Raw do seu bf_boot.lua (ou direto do bf_main.lua)
+M._BOOT_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/main/bf_boot.lua"
+
 function M._queueSelfRestart()
-    -- Enfileira o bootstrapper (URL) para rodar no próximo servidor
-    local code = ("loadstring(game:HttpGet(%q))()"):format(M._BOOT_URL)
+    -- Salva um pequeno script loader local como backup extra
+    local backupCode = ([[
+        task.wait(2)
+        local ok, src = pcall(function()
+            return game:HttpGet("%s")
+        end)
+        if ok and type(src) == "string" and #src > 100 then
+            local fn, err = loadstring(src)
+            if fn then
+                pcall(fn)
+            else
+                warn("[BF] Loadstring erro:", err)
+            end
+        end
+    ]]):format(M._BOOT_URL)
+
+    -- Tenta injetar via queue_on_teleport (Xeno aceita código puro em string)
+    local queued = false
     if type(queue_on_teleport) == "function" then
-        pcall(queue_on_teleport, code)
-    elseif syn and type(syn.queue_on_teleport) == "function" then
-        pcall(syn.queue_on_teleport, code)
-    elseif M._core then
-        M._core.warn("no queue_on_teleport: script won't auto-restart after hop")
+        queued = pcall(queue_on_teleport, backupCode)
+    end
+
+    -- Fallback: se o queue falhar ou se o Xeno exigir código sem loadstring direto, usa writefile
+    if not queued and writefile then
+        pcall(writefile, "BF_reload.lua", backupCode)
+        if type(queue_on_teleport) == "function" then
+            pcall(queue_on_teleport, [[loadstring(readfile("BF_reload.lua"))()]])
+        end
     end
 end
 
