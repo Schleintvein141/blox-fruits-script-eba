@@ -2727,15 +2727,8 @@ local function ownedInInventory(origName)
 end
 
 function M._queueSelfRestart()
-    -- Usa a API do Xeno para enfileirar um script (não loadstring cru).
-    -- O Xeno aceita `queue_on_teleport` apenas com código que ele mesmo compila,
-    -- então passamos `loadstring` via URL direta sem pcall extra.
-    local url = M._MAIN_URL
-    local code = 'loadstring(game:HttpGet("' .. url .. '"))()'
-
-    if type(queue_on_teleport) == "function" then
-        pcall(queue_on_teleport, code)
-    end
+    local url = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/refs/heads/main/bf_main.lua"
+    queue_on_teleport('loadstring(game:HttpGet("' .. url .. '"))()')
 end
 
 function M.serverHop()
