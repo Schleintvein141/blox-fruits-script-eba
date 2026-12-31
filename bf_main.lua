@@ -1,4 +1,4 @@
--- BUILT FILE - do not edit. Edit src/ then run scripts/build.py
+
 
 local genv = (getgenv and getgenv()) or _G
 -- =====================================================================
