@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://raw.githubusercontent.com/SEU_USUARIO/SEU_REPO/main/bf_main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/main/bf_main.lua"))()
