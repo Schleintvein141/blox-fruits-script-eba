@@ -2749,41 +2749,30 @@ local function ownedInInventory(origName)
     return false
 end
 
--- URL Raw do seu bf_boot.lua (ou direto do bf_main.lua)
-M._BOOT_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/main/bf_boot.lua"
+M._MAIN_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/refs/heads/main/bf_main.lua"
 
 function M._queueSelfRestart()
-    -- 1) garante que o arquivo local existe (se já foi salvo no boot, pula)
-    if writefile and not (isfile and isfile("bf_main_local.lua")) then
-        -- fallback: salva o bytecode atual, se possível
-        if getscriptbytecode then
-            local ok, bc = pcall(getscriptbytecode)
-            if ok and type(bc) == "string" and #bc > 100 then
-                pcall(writefile, "bf_main_local.lua", bc)
-            end
-        end
-    end
-
-    -- 2) código que roda no próximo servidor — SEM loadstring dentro do CoreGui
-    local reloadCode = [[
+    -- Código que roda no próximo servidor.
+    -- Usa getfenv().loadstring (não o loadstring do CoreGui) para funcionar no Xeno.
+    local reloadCode = ([[
         task.wait(2)
+        local url = %q
         local src = nil
-        if readfile and isfile and isfile("bf_main_local.lua") then
-            local ok, data = pcall(readfile, "bf_main_local.lua")
-            if ok then src = data end
-        end
-        if src and #src > 100 then
-            -- No Xeno, loadstring via global (não via CoreGui) funciona:
-            local fn = (getfenv and getfenv().loadstring or loadstring)
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" and #body > 100 then src = body end
+        if src then
+            local env = getfenv and getfenv() or _G
+            local fn = env.loadstring or loadstring
             if fn then
                 local ok2, f = pcall(fn, src)
                 if ok2 and f then pcall(f) end
             end
         end
         task.wait(3)
-        local f = (getgenv and getgenv().BF and getgenv().BF.modules or {}).fruits
+        local mods = (getgenv and getgenv().BF and getgenv().BF.modules) or {}
+        local f = mods.fruits
         if f and not f._autoFruits then pcall(f.setAutoFruits, true) end
-    ]]
+    ]]):format(M._MAIN_URL)
 
     if type(queue_on_teleport) == "function" then
         pcall(queue_on_teleport, reloadCode)
