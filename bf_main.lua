@@ -2708,7 +2708,7 @@ end
 -- ============================================================
 
 -- URL do seu bootstrapper no GitHub Raw. TROQUE pelo SEU link!
-M._BOOT_URL = "https://raw.githubusercontent.com/SEU_USUARIO/SEU_REPO/main/bf_boot.lua"
+M._BOOT_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/main/bf_boot.lua"
 
 local function currentJobId()
     local ok, id = pcall(function() return game.JobId end)
