@@ -3263,9 +3263,6 @@ function M.init(Core, UI)
     Core.register("fruits", M)
     return M
 end
-    Core.register("fruits", M)
-    return M
-end
 
 return M
 end)()
