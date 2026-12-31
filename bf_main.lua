@@ -1,5 +1,3 @@
-
-
 local genv = (getgenv and getgenv()) or _G
 -- =====================================================================
 -- CORE  (inalterado, só ajustes de robustez)
