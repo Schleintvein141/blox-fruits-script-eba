@@ -2755,34 +2755,42 @@ end
 M._BOOT_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/main/bf_boot.lua"
 
 function M._queueSelfRestart()
-    -- Salva um pequeno script loader local como backup extra
-    local backupCode = ([[
-        task.wait(2)
-        local ok, src = pcall(function()
-            return game:HttpGet("%s")
-        end)
-        if ok and type(src) == "string" and #src > 100 then
-            local fn, err = loadstring(src)
-            if fn then
-                pcall(fn)
-            else
-                warn("[BF] Loadstring erro:", err)
+    -- 1) garante que o arquivo local existe (se já foi salvo no boot, pula)
+    if writefile and not (isfile and isfile("bf_main_local.lua")) then
+        -- fallback: salva o bytecode atual, se possível
+        if getscriptbytecode then
+            local ok, bc = pcall(getscriptbytecode)
+            if ok and type(bc) == "string" and #bc > 100 then
+                pcall(writefile, "bf_main_local.lua", bc)
             end
         end
-    ]]):format(M._BOOT_URL)
-
-    -- Tenta injetar via queue_on_teleport (Xeno aceita código puro em string)
-    local queued = false
-    if type(queue_on_teleport) == "function" then
-        queued = pcall(queue_on_teleport, backupCode)
     end
 
-    -- Fallback: se o queue falhar ou se o Xeno exigir código sem loadstring direto, usa writefile
-    if not queued and writefile then
-        pcall(writefile, "BF_reload.lua", backupCode)
-        if type(queue_on_teleport) == "function" then
-            pcall(queue_on_teleport, [[loadstring(readfile("BF_reload.lua"))()]])
+    -- 2) código que roda no próximo servidor — SEM loadstring dentro do CoreGui
+    local reloadCode = [[
+        task.wait(2)
+        local src = nil
+        if readfile and isfile and isfile("bf_main_local.lua") then
+            local ok, data = pcall(readfile, "bf_main_local.lua")
+            if ok then src = data end
         end
+        if src and #src > 100 then
+            -- No Xeno, loadstring via global (não via CoreGui) funciona:
+            local fn = (getfenv and getfenv().loadstring or loadstring)
+            if fn then
+                local ok2, f = pcall(fn, src)
+                if ok2 and f then pcall(f) end
+            end
+        end
+        task.wait(3)
+        local f = (getgenv and getgenv().BF and getgenv().BF.modules or {}).fruits
+        if f and not f._autoFruits then pcall(f.setAutoFruits, true) end
+    ]]
+
+    if type(queue_on_teleport) == "function" then
+        pcall(queue_on_teleport, reloadCode)
+    elseif syn and type(syn.queue_on_teleport) == "function" then
+        pcall(syn.queue_on_teleport, reloadCode)
     end
 end
 
