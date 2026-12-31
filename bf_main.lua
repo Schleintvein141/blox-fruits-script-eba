@@ -1,6 +1,9 @@
+-- BUILT FILE - do not edit. Edit src/ then run scripts/build.py
+
 local genv = (getgenv and getgenv()) or _G
+
 -- =====================================================================
--- CORE  (inalterado, só ajustes de robustez)
+-- CORE
 -- =====================================================================
 genv.__BF_CORE = (function()
 local Core = {}
@@ -162,7 +165,7 @@ return Core
 end)()
 
 -- =====================================================================
--- UI  (FIX #9: slider pooling — 2 UIS connections total instead of 2*N)
+-- UI
 -- =====================================================================
 genv.__BF_UI = (function()
 local UIS = game:GetService("UserInputService")
@@ -175,7 +178,6 @@ UI._searchQ = ""
 UI._currentSea = "Sea1"
 UI._seaHooks = {}
 
--- Pooled drag state (Fix #9)
 local _dragSet, _dragMoveConn, _dragEndConn = nil, nil, nil
 local function beginSliderDrag(setFromX)
     _dragSet = setFromX
@@ -621,7 +623,7 @@ return UI
 end)()
 
 -- =====================================================================
--- TELEPORT  (FIX #10: noclip connection only while tweening)
+-- TELEPORT
 -- =====================================================================
 genv.__BF_TELEPORT = (function()
 local Players = game:GetService("Players")
@@ -714,7 +716,6 @@ M.bosses = {
 
 function M.hrp() local ch = LP and LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
--- Noclip runs only while a tween is active (Fix #10)
 M._noclipConn = nil
 local function startNoclip()
     if M._noclipConn then return end
@@ -913,7 +914,7 @@ return M
 end)()
 
 -- =====================================================================
--- COMBAT  (FIX #3,#4,#5,#6,#7,#8)
+-- COMBAT
 -- =====================================================================
 genv.__BF_COMBAT = (function()
 local Players = game:GetService("Players")
@@ -948,10 +949,8 @@ M.bounty = {
 M._bountyOn, M._noStunOn = false, false
 M._bountySkip = {}
 
--- Version counters (Fix #4)
 M._mobAutoGen, M._playerAutoGen, M._auraGen, M._autoClickGen, M._followGen, M._noStunGen, M._bountyGen = 0, 0, 0, 0, 0, 0, 0
 
--- net() cache (Fix #5)
 local _netCache = nil
 local function net()
     if _netCache then return _netCache[1], _netCache[2] end
@@ -981,7 +980,6 @@ local function ensureNotRod()
     end
 end
 
--- Reused RaycastParams (Fix #7)
 local _losParams = RaycastParams.new()
 _losParams.FilterType = Enum.RaycastFilterType.Exclude
 local function losClear(fromPos, part, ignore)
@@ -1041,7 +1039,6 @@ function M.setupHitId()
         end
         local _, RegisterHit = net()
         if RegisterHit then
-            -- Fix #8: robust numeric-ish fallback id
             local id = tostring(LP.UserId) .. tostring(math.floor(os.clock() * 1000))
             pcall(function() RegisterHit:FireServer(id) end)
             M.lastHitId = id
@@ -1138,7 +1135,6 @@ function M.playersInRange(range)
     end
     return _playersBuf
 end
--- Fix #6: batch attack (1 RegisterAttack + N RegisterHit)
 function M.attackPlayersInRange(range)
     local list = M.playersInRange(range)
     if #list > 0 then M.attackMany(list) end
@@ -1354,7 +1350,6 @@ function M.setBounty(on)
     end)
 end
 
--- Fix #3: DO NOT clear _capturing — keep hook active so future toggles still get hitIds
 function M.stop()
     M._mobAuto, M._playerAuto, M._aura, M._autoClick, M._follow = false, false, false, false, false
     M._bountyOn, M._noStunOn = false, false
@@ -1438,8 +1433,9 @@ end
 
 return M
 end)()
+
 -- =====================================================================
--- FARM  (FIX #2: fallback sea; #11: lower() cache; #12: quest cooldown; #16: boss null log)
+-- FARM
 -- =====================================================================
 genv.__BF_FARM = (function()
 local Players = game:GetService("Players")
@@ -1718,7 +1714,6 @@ function M.playerLevel()
     return (ok and lv) or 1
 end
 
--- Fix #2: fallback to level-based sea when info module is not registered yet
 function M.currentList()
     local info = M._core and M._core.modules and M._core.modules.info
     local sea = info and info.sea
@@ -1740,7 +1735,6 @@ function M.bestForLevel()
     return best
 end
 
--- Fix #11: cache lower-case name outside the loop
 function M.aliveMobs(name)
     local folder = workspace:FindFirstChild("Enemies")
     local list = {}
@@ -1859,7 +1853,6 @@ function M._farmStep(combat, teleport)
     end
     M._prevAlive = curr
 
-    -- Fix #12: 3s cooldown on failed quest attempts
     local now = os.clock()
     if key ~= M._curKey then
         M._curKey, M._target, M._anchor = key, nil, nil
@@ -1992,7 +1985,6 @@ function M.setNearestFarm(on)
     M._core.info("nearest farm", on and "ON" or "OFF")
 end
 
--- Fix #16: null-boss log — otherwise the loop silently does nothing
 function M.setBossFarm(on)
     M._bossOn = on
     if on then M._farmOn, M._nearestOn = false, false end
@@ -2178,7 +2170,7 @@ return M
 end)()
 
 -- =====================================================================
--- PLAYER  (FIX #13: ESP toggle default true but _espOn false)
+-- PLAYER
 -- =====================================================================
 genv.__BF_PLAYER = (function()
 local Players = game:GetService("Players")
@@ -2299,7 +2291,6 @@ function M.init(Core, UI)
 
     local page = UI.page("Player")
 
-    -- Fix #13: ESP toggle default true — turn _espOn on so it actually renders
     UI.toggle(page, "Player ESP", "Highlight players and show distance", true, function(s) M.setESP(s) end)
     if not M._espOn then M.setESP(true) end
 
@@ -2383,18 +2374,20 @@ end
 return M
 end)()
 
+-- =====================================================================
+-- FRUITS
+-- =====================================================================
 genv.__BF_FRUITS = (function()
--- Fruits: devil-fruit finder/teleport + gacha + Auto Fruits (server hop com dedup e auto-store).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TPS = game:GetService("TeleportService")
-local LP = Players.LocalPlayer
-local TPS = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
+local LP = Players.LocalPlayer
 
 local M = {}
 M.config = {
-    chestCooldown = 3.5, randomCooldown = 90, storePoll = 3, storeHandPoll = 2,
+    chestCooldown = 3.5, randomCooldown = 90,
+    storePoll = 3, storeHandPoll = 2,
     serverWait = 12,
     pickupTimeout = 4,
     autoStore = true,
@@ -2414,7 +2407,6 @@ M._fruitEsp, M._collect, M._snipe, M._store, M._random = false, false, false, fa
 M._chestOn, M._chestEspOn, M._chestEsp, M._collected, M._fruitEspMap = false, false, {}, {}, {}
 M._autoFruits, M._autoFruitsGen = false, 0
 
--- Dedup: lista de OriginalName já coletados (persiste entre hops)
 M._ownedFile = "BF_owned_fruits.json"
 M._owned = {}
 do
@@ -2438,29 +2430,7 @@ local function markOwned(origName)
     saveOwned()
 end
 
--- Dedup: lista de OriginalName já coletados/guardados. Persiste em arquivo.
-M._ownedFile = "BF_owned_fruits.json"
-M._owned = {}
-do
-    if readfile and isfile then
-        local ok = pcall(function() return isfile(M._ownedFile) end)
-        if ok and isfile(M._ownedFile) then
-            local rok, data = pcall(function() return HttpService:JSONDecode(readfile(M._ownedFile)) end)
-            if rok and type(data) == "table" then M._owned = data end
-        end
-    end
-end
-
-local function saveOwned()
-    if not writefile then return end
-    local ok, s = pcall(function() return HttpService:JSONEncode(M._owned) end)
-    if ok then pcall(writefile, M._ownedFile, s) end
-end
-local function markOwned(origName)
-    if not origName or origName == "" then return end
-    M._owned[tostring(origName)] = true
-    saveOwned()
-end
+M._MAIN_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/refs/heads/main/bf_main.lua"
 
 local fireprompt = fireproximityprompt or function() end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
@@ -2614,6 +2584,7 @@ local function fruitKey(f)
     if o and o ~= "" then return tostring(o) end
     return tostring(f.Name)
 end
+
 function M.groundFruits()
     local t = {}
     for _, c in ipairs(workspace:GetChildren()) do
@@ -2622,12 +2593,6 @@ function M.groundFruits()
         end
     end
     return t
-end
-
-local function fruitKey(f)
-    local o = f:GetAttribute("OriginalName")
-    if o and o ~= "" then return tostring(o) end
-    return tostring(f.Name)
 end
 
 function M.setFruitESP(on)
@@ -2701,13 +2666,27 @@ function M.collectNearestOnce()
     end
     return false
 end
+
+function M.setCollect(on)
+    M._collect = on
+    if not (on and M._core) then return end
+    M._core.spawn(function()
+        while M._collect do
+            local farm = M._core.modules.farm
+            if farm and farm._farmOn then
+                task.wait(0.5)
+            elseif M.collectNearestOnce() then
+                task.wait(0.5)
+            else
+                task.wait(0.8)
+            end
+        end
+    end)
+end
+
 -- ============================================================
 -- AUTO FRUITS (server hop + dedup + auto-store + persistência)
 -- ============================================================
-
--- URL do seu bootstrapper no GitHub Raw. TROQUE pelo SEU link!
-M._BOOT_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/main/bf_boot.lua"
-
 local function currentJobId()
     local ok, id = pcall(function() return game.JobId end)
     return ok and id or ""
@@ -2749,11 +2728,7 @@ local function ownedInInventory(origName)
     return false
 end
 
-M._MAIN_URL = "https://raw.githubusercontent.com/Schleintvein141/blox-fruits-script-eba/refs/heads/main/bf_main.lua"
-
 function M._queueSelfRestart()
-    -- Código que roda no próximo servidor.
-    -- Usa getfenv().loadstring (não o loadstring do CoreGui) para funcionar no Xeno.
     local reloadCode = ([[
         task.wait(2)
         local url = %q
@@ -2773,7 +2748,6 @@ function M._queueSelfRestart()
         local f = mods.fruits
         if f and not f._autoFruits then pcall(f.setAutoFruits, true) end
     ]]):format(M._MAIN_URL)
-
     if type(queue_on_teleport) == "function" then
         pcall(queue_on_teleport, reloadCode)
     elseif syn and type(syn.queue_on_teleport) == "function" then
@@ -2796,10 +2770,7 @@ end
 
 function M.setAutoFruits(on)
     M._autoFruits = on and true or false
-    -- Persiste o estado para religar após hop
-    if writefile then
-        pcall(writefile, "BF_auto_fruits.txt", M._autoFruits and "1" or "0")
-    end
+    if writefile then pcall(writefile, "BF_auto_fruits.txt", M._autoFruits and "1" or "0") end
     if not on then
         if M._core then M._core.info("Auto Fruits", "OFF") end
         return
@@ -2814,14 +2785,12 @@ function M.setAutoFruits(on)
         local hops = 0
         local function alive() return M._autoFruits and M._autoFruitsGen == gen end
 
-        -- espera o char carregar (primeira vez após hop)
         local waitedChar = 0
         while alive() and not hrp() and waitedChar < 15 do task.wait(1); waitedChar = waitedChar + 1 end
         if not alive() then return end
         task.wait(1)
 
         while alive() do
-            -- 1) espera o servidor popular
             for i = M.config.serverWait, 1, -1 do
                 if not alive() then return end
                 M._setStatus(("Auto Fruits: loading %ds"):format(i))
@@ -2829,7 +2798,6 @@ function M.setAutoFruits(on)
             end
             if not alive() then return end
 
-            -- 2) coleta tudo respeitando dedup
             local collected, tried = 0, {}
             while alive() do
                 local f, part = M.nearestGroundFruit(tried)
@@ -2852,7 +2820,6 @@ function M.setAutoFruits(on)
                     else
                         task.wait(1)
                     end
-                    -- espera a fruta entrar no inventário
                     local got = false
                     for _ = 1, M.config.pickupTimeout do
                         if ownedInInventory(key) or M._owned[key] then got = true; break end
@@ -2871,10 +2838,8 @@ function M.setAutoFruits(on)
                 task.wait(0.3)
             end
 
-            -- 3) store redundante
             if M.config.autoStore then pcall(M.storeHeld) end
 
-            -- 4) resumo
             if collected > 0 then
                 if M._core then M._core.info("Auto Fruits", "collected=" .. collected .. " server done") end
             else
@@ -2882,226 +2847,6 @@ function M.setAutoFruits(on)
             end
             if not alive() then return end
 
-            -- 5) hop
-            hops = hops + 1
-            M._setStatus(("Auto Fruits: hopping (#%d)"):format(hops))
-            if M._ui then M._ui.notify("Auto Fruits: server hop #" .. hops) end
-            M.serverHop()
-            task.wait(6)
-        end
-    end)
-end
-function M.setCollect(on)
-    M._collect = on
-    if not (on and M._core) then return end
-    M._core.spawn(function()
-        while M._collect do
-            local farm = M._core.modules.farm
-            if farm and farm._farmOn then
-                task.wait(0.5)
-            elseif M.collectNearestOnce() then
-                task.wait(0.5)
-            else
-                task.wait(0.8)
-            end
-        end
-    end)
-end
-
--- ============================================================
--- AUTO FRUITS (server hop + dedup + auto-store)
--- ============================================================
-local function currentJobId()
-    local ok, id = pcall(function() return game.JobId end)
-    return ok and id or ""
-end
-
-local function pickServerJobId()
-    local req = (syn and syn.request) or (http and http.request) or http_request or request
-    if not req then return nil end
-    local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)
-    local ok, res = pcall(function() return req({ Url = url, Method = "GET" }) end)
-    if not ok or not res then return nil end
-    local body = res.Body or res.body or ""
-    if body == "" then return nil end
-    local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
-    if not ok2 or type(data) ~= "table" or type(data.data) ~= "table" then return nil end
-    local cur = currentJobId()
-    local cands = {}
-    for _, s in ipairs(data.data) do
-        if type(s) == "table" and s.id and s.id ~= cur then cands[#cands + 1] = s.id end
-    end
-    if #cands == 0 then return nil end
-    return cands[math.random(1, #cands)]
-end
-
--- Verifica se a fruit está no Character ou Backpack (inventário do player)
-local function ownedInInventory(origName)
-    if not origName or origName == "" then return false end
-    local pools = {}
-    if LP.Character then pools[#pools + 1] = LP.Character end
-    local bp = LP:FindFirstChild("Backpack")
-    if bp then pools[#pools + 1] = bp end
-    for _, pool in ipairs(pools) do
-        for _, t in ipairs(pool:GetChildren()) do
-            if t:IsA("Tool") then
-                local o = t:GetAttribute("OriginalName")
-                if o == origName then return true end
-            end
-        end
-    end
-    return false
-end
-
--- Salva o script no arquivo local e enfileira o reload no próximo servidor.
-function M._queueSelfRestart()
-    -- Tenta salvar source/bytecode. Como fallback, salva a URL se existir.
-    local saved = false
-    if getscriptbytecode and writefile then
-        local ok, bc = pcall(getscriptbytecode)
-        if ok and type(bc) == "string" and #bc > 100 then
-            pcall(writefile, "BF_self.lua", bc)
-            saved = true
-        end
-    end
-    if not saved and debug and debug.getinfo and writefile then
-        local info = debug.getinfo(1, "s")
-        if info and info.source and info.source:sub(1, 1) == "@" then
-            local f = info.source:sub(2)
-            local ok, s = pcall(readfile, f)
-            if ok and type(s) == "string" and #s > 100 then
-                pcall(writefile, "BF_self.lua", s)
-                saved = true
-            end
-        end
-    end
-
-    -- Código que roda no próximo servidor
-    local reloadCode = [[
-        task.wait(2)
-        local ok, data = pcall(function()
-            if readfile and isfile and isfile("BF_self.lua") then return readfile("BF_self.lua") end
-        end)
-        if ok and data and #data > 100 then
-            local fn, err = loadstring(data)
-            if fn then
-                pcall(fn)
-                task.wait(3)
-                local f = (getgenv and getgenv().BF and getgenv().BF.modules or {}).fruits
-                if f and not f._autoFruits then
-                    pcall(f.setAutoFruits, true)
-                end
-            else
-                warn("[BF] loadstring failed:", err)
-            end
-        end
-    ]]
-
-    if type(queue_on_teleport) == "function" then
-        pcall(queue_on_teleport, reloadCode)
-    end
-end
-
-function M.serverHop()
-    -- Antes de sair: salva o script e o estado do auto-fruits
-    M._queueSelfRestart()
-    local jobId = pickServerJobId()
-    if jobId then
-        if M._core then M._core.info("Auto Fruits hop ->", jobId) end
-        local ok = pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, jobId, LP) end)
-        if ok then return true end
-    end
-    if M._core then M._core.warn("Auto Fruits: pickServer falhou, usando rejoin simples") end
-    pcall(function() TPS:Teleport(game.PlaceId, LP) end)
-    return false
-end
-
-function M.setAutoFruits(on)
-    M._autoFruits = on and true or false
-    if not on then
-        if M._core then M._core.info("Auto Fruits", "OFF") end
-        return
-    end
-    if not M._core then return end
-    M._autoFruitsGen = M._autoFruitsGen + 1
-    local gen = M._autoFruitsGen
-    if M._ui then M._ui.notify("Auto Fruits: starting (12s wait)") end
-    if M._core then M._core.info("Auto Fruits", "ON") end
-
-    M._core.spawn(function()
-        local hops = 0
-        local function alive() return M._autoFruits and M._autoFruitsGen == gen end
-
-        -- Na primeira entrada após hop, espera o char carregar
-        local waitedChar = 0
-        while alive() and not hrp() and waitedChar < 15 do task.wait(1); waitedChar = waitedChar + 1 end
-        if not alive() then return end
-        task.wait(1)
-
-        while alive() do
-            -- 1) espera o servidor popular os ground fruits
-            for i = M.config.serverWait, 1, -1 do
-                if not alive() then return end
-                M._setStatus(("Auto Fruits: loading %ds"):format(i))
-                task.wait(1)
-            end
-            if not alive() then return end
-
-            -- 2) coleta TUDO que achar, respeitando dedup
-            local collected, tried = 0, {}
-            while alive() do
-                local f, part = M.nearestGroundFruit(tried)
-                if not f or not part then break end
-                local key = fruitKey(f)
-
-                -- dedup: já tenho essa fruit? (lista persistente ou inventário)
-                if M.config.skipOwned and (M._owned[key] or ownedInInventory(key)) then
-                    if M._core then M._core.info("Auto Fruits skip owned", key) end
-                    tried[f] = true
-                else
-                    local tp = teleport()
-                    if not tp then break end
-                    tried[f] = true
-                    tp.go(part.Position)
-                    local h = hrp()
-                    if h then
-                        local dist = (part.Position - h.Position).Magnitude
-                        local spd = (tp.config and tp.config.speed) or 100
-                        task.wait(math.clamp(dist / spd, 0.3, 30) + 0.6)
-                    else
-                        task.wait(1)
-                    end
-                    -- espera a fruta entrar no inventário (até pickupTimeout)
-                    local got = false
-                    for _ = 1, M.config.pickupTimeout do
-                        if ownedInInventory(key) or M._owned[key] then got = true; break end
-                        task.wait(1)
-                    end
-                    if got then
-                        collected = collected + 1
-                        markOwned(key)
-                        if M._ui then M._ui.notify("Picked: " .. key) end
-                        if M._core then M._core.info("Auto Fruits picked", key) end
-                        if M.config.autoStore then pcall(M.storeHeld) end
-                    else
-                        if M._core then M._core.warn("Auto Fruits failed to pick", key) end
-                    end
-                end
-                task.wait(0.3)
-            end
-
-            -- 3) guarda tudo no bar (redundância; o storeHeld já rodou por item)
-            if M.config.autoStore then pcall(M.storeHeld) end
-
-            -- 4) resumo
-            if collected > 0 then
-                if M._core then M._core.info("Auto Fruits", "collected=" .. collected .. " server done") end
-            else
-                if M._core then M._core.info("Auto Fruits", "empty server, hopping") end
-            end
-            if not alive() then return end
-
-            -- 5) hop (com persistência do script + dedup)
             hops = hops + 1
             M._setStatus(("Auto Fruits: hopping (#%d)"):format(hops))
             if M._ui then M._ui.notify("Auto Fruits: server hop #" .. hops) end
@@ -3190,23 +2935,6 @@ function M.init(Core, UI)
     UI.toggle(fp, "Fruit ESP", "Highlight fruits on the ground", false, function(s) M.setFruitESP(s) end)
     UI.toggle(fp, "Grab Fruit", "Pick up the nearest ground fruit", false, function(s) M.setCollect(s) end)
     UI.toggle(fp, "Fruit Store", "Auto-store fruits in your bar", false, function(s) M.setStore(s) end)
-	    UI.section(fp, "AUTO FRUITS (server hop)")
-    M._autoFruitToggle = UI.toggle(fp, "Auto Fruits",
-        "Server hop + collect every ground fruit + store (dedup owned)", false,
-        function(s) M.setAutoFruits(s) end)
-    UI.slider(fp, "Server wait (s)", "Seconds to let fruits spawn before hopping", 5, 60,
-        M.config.serverWait, function(v) M.config.serverWait = v end)
-    UI.slider(fp, "Pickup timeout (s)", "Seconds to wait for a fruit to enter inventory", 1, 15,
-        M.config.pickupTimeout, function(v) M.config.pickupTimeout = v end)
-    UI.toggle(fp, "Skip owned", "Ignore fruits you already collected before (saved list)",
-        M.config.skipOwned, function(s) M.config.skipOwned = s end)
-    UI.toggle(fp, "Auto store after hop", "Store collected fruits in your bar (recommended)",
-        M.config.autoStore, function(s) M.config.autoStore = s end)
-    UI.button(fp, "Clear owned list", "Forget all previously owned fruits", function()
-        M._owned = {}
-        saveOwned()
-        UI.notify("Owned list cleared")
-    end)
 
     UI.section(fp, "AUTO FRUITS (server hop)")
     M._autoFruitToggle = UI.toggle(fp, "Auto Fruits",
@@ -3243,7 +2971,7 @@ function M.init(Core, UI)
     UI.section(mp, "CHESTS")
     UI.toggle(mp, "Chest ESP", "Highlight chests on the map", false, function(s) M.setChestESP(s) end)
     UI.toggle(mp, "Auto collect chests", "Teleport chest to chest (nearest first)", false, function(s) M.setChestFarm(s) end)
-    -- Após hop: religa o Auto Fruits se estava ligado no servidor anterior
+
     if readfile and isfile then
         local ok = pcall(function() return isfile("BF_auto_fruits.txt") end)
         if ok and isfile("BF_auto_fruits.txt") then
@@ -3268,7 +2996,7 @@ return M
 end)()
 
 -- =====================================================================
--- SHOP  (inalterado)
+-- SHOP
 -- =====================================================================
 genv.__BF_SHOP = (function()
 local RS = game:GetService("ReplicatedStorage")
@@ -3465,9 +3193,8 @@ end
 
 return M
 end)()
-
 -- =====================================================================
--- EVENTS  (FIX #15: _status guard if called before init)
+-- EVENTS
 -- =====================================================================
 genv.__BF_EVENTS = (function()
 local Players = game:GetService("Players")
@@ -3491,7 +3218,6 @@ M.elements = {
     "Gravity", "Dough", "Shadow", "Venom", "Control", "Spirit", "Bomb", "Spike", "Blizzard", "Phoenix",
 }
 
--- Fix #15: _status is a no-op until init provides a label
 function M._status(_) end
 local fireprompt = fireproximityprompt or function() end
 local fireclick = fireclickdetector or function() end
@@ -3733,7 +3459,7 @@ return M
 end)()
 
 -- =====================================================================
--- EXTRAS  (inalterado)
+-- EXTRAS
 -- =====================================================================
 genv.__BF_EXTRAS = (function()
 local RS = game:GetService("ReplicatedStorage")
@@ -3802,7 +3528,7 @@ return M
 end)()
 
 -- =====================================================================
--- INFO  (FIX #1: fallback sea by level if Realm require fails)
+-- INFO
 -- =====================================================================
 genv.__BF_INFO = (function()
 local Players = game:GetService("Players")
@@ -3817,16 +3543,6 @@ M.sea = "Sea1"
 local function dataVal(name)
     local ok, v = pcall(function() return LP.Data[name].Value end)
     return ok and v or nil
-end
-
--- Fix #1: fallback detection by level when Realm is unavailable
-local function detectSea()
-    local ok, sea = pcall(function() return require(RS.Util.Realm).getCurrentSeaAsync() end)
-    if ok and sea then return sea end
-    local lv = dataVal("Level") or 1
-    if lv >= 1500 then return "Sea3" end
-    if lv >= 700 then return "Sea2" end
-    return "Sea1"
 end
 
 local function equipped(tip)
@@ -3886,7 +3602,7 @@ function M.init(Core, UI)
     v.version.Text = M.VERSION
     v.executor.Text = executorName()
 
-       Core.spawn(function()
+    Core.spawn(function()
         while true do
             local ok, sea = pcall(function() return require(RS.Util.Realm).getCurrentSeaAsync() end)
             if ok and sea then
@@ -3898,6 +3614,19 @@ function M.init(Core, UI)
                 else M.sea = "Sea1" end
             end
             UI.setSea(M.sea)
+            v.sea.Text = M.sea
+            v.uptime.Text = uptime()
+            v.level.Text = tostring(dataVal("Level") or "?")
+            v.beli.Text = comma(dataVal("Beli") or 0)
+            v.frag.Text = comma(dataVal("Fragments") or 0)
+            v.race.Text = tostring(dataVal("Race") or "?")
+            v.fruit.Text = tostring(dataVal("DevilFruit") or "None")
+            v.sword.Text = equipped("Sword")
+            v.gun.Text = equipped("Gun")
+            v.melee.Text = equipped("Melee")
+            task.wait(2)
+        end
+    end)
 
     Core.register("info", M)
     return M
@@ -3907,7 +3636,7 @@ return M
 end)()
 
 -- =====================================================================
--- BOOTSTRAP  (inalterado — ordem dos init é preservada)
+-- BOOTSTRAP
 -- =====================================================================
 local genv = (getgenv and getgenv()) or _G
 
