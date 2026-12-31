@@ -2727,29 +2727,14 @@ local function ownedInInventory(origName)
 end
 
 function M._queueSelfRestart()
-    local reloadCode = ([[
-        task.wait(2)
-        local url = %q
-        local src = nil
-        local ok, body = pcall(function() return game:HttpGet(url) end)
-        if ok and type(body) == "string" and #body > 100 then src = body end
-        if src then
-            local env = getfenv and getfenv() or _G
-            local fn = env.loadstring or loadstring
-            if fn then
-                local ok2, f = pcall(fn, src)
-                if ok2 and f then pcall(f) end
-            end
-        end
-        task.wait(3)
-        local mods = (getgenv and getgenv().BF and getgenv().BF.modules) or {}
-        local f = mods.fruits
-        if f and not f._autoFruits then pcall(f.setAutoFruits, true) end
-    ]]):format(M._MAIN_URL)
+    -- Usa a API do Xeno para enfileirar um script (não loadstring cru).
+    -- O Xeno aceita `queue_on_teleport` apenas com código que ele mesmo compila,
+    -- então passamos `loadstring` via URL direta sem pcall extra.
+    local url = M._MAIN_URL
+    local code = 'loadstring(game:HttpGet("' .. url .. '"))()'
+
     if type(queue_on_teleport) == "function" then
-        pcall(queue_on_teleport, reloadCode)
-    elseif syn and type(syn.queue_on_teleport) == "function" then
-        pcall(syn.queue_on_teleport, reloadCode)
+        pcall(queue_on_teleport, code)
     end
 end
 
